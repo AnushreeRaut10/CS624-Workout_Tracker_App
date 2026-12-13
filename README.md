@@ -106,7 +106,7 @@ Workouts saved by the earlier (TP02) version of the app still load: dates in the
 | Member | Contributions |
 |---|---|
 | Daniel Hall | _[add the features or files you worked on]_ |
-| Dhrumee Patel | _[add the features or files you worked on]_ |
+| Dhrumee Patel | Progress screen, weekly goal and chart |
 | Anushree Raut | _[add the features or files you worked on]_ |
 
 ## Course

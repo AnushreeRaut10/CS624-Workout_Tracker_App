@@ -1,0 +1,64 @@
+
+name: Workout Tracker CI
+
+on:
+  push:
+    branches:
+      - main
+      - tp03-tp04-final
+
+  pull_request:
+    branches:
+      - main
+      - tp03-tp04-final
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Automated Testing and Coverage
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: CS624-Workout_Tracker_App
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: CS624-Workout_Tracker_App/package-lock.json
+
+      - name: Display environment versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run automated unit tests
+        run: npm test
+
+      - name: Generate code coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workout-tracker-coverage
+          path: CS624-Workout_Tracker_App/coverage/
+          if-no-files-found: warn
+          retention-days: 30

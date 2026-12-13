@@ -2,8 +2,6 @@
 > test:coverage
 > jest --runInBand --coverage
 
-PASS __tests__/exercise.test.js
-PASS __tests__/workoutFilters.test.js
 PASS __tests__/progress.test.js
 PASS __tests__/storage.test.js
   ● Console
@@ -103,6 +101,8 @@ PASS __tests__/storage.test.js
       at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
       at _throw (node_modules/@babel/runtime/helpers/asyncToGenerator.js:20:9)
 
+PASS __tests__/workoutFilters.test.js
+PASS __tests__/exercise.test.js
 PASS __tests__/validation.test.js
 --------------------|---------|----------|---------|---------|-------------------------------------------
 File                | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                         
@@ -121,5 +121,5 @@ All files           |   85.92 |    62.31 |   98.57 |   85.92 |
 Test Suites: 5 passed, 5 total
 Tests:       80 passed, 80 total
 Snapshots:   0 total
-Time:        1.129 s
+Time:        1.183 s
 Ran all test suites.

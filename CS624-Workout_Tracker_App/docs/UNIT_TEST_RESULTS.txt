@@ -1,0 +1,112 @@
+
+> test
+> jest --runInBand
+
+PASS __tests__/exercise.test.js
+PASS __tests__/progress.test.js
+PASS __tests__/validation.test.js
+PASS __tests__/workoutFilters.test.js
+PASS __tests__/storage.test.js
+  ● Console
+
+    console.error
+      Error loading workouts: Error: Saved workout data could not be read.
+          at /workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/Service/Storage.js:160:13
+          at Generator.next (<anonymous>)
+          at asyncGeneratorStep (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+          at _next (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+      169 |
+      170 |   } catch (error) {
+    > 171 |     console.error(
+          |             ^
+      172 |       'Error loading workouts:',
+      173 |       error
+      174 |     );
+
+      at error (Service/Storage.js:171:13)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _next (node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+
+    console.error
+      Error loading workouts: Error: Storage read failed
+          at Object.<anonymous> (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/__tests__/storage.test.js:196:7)
+          at Generator.next (<anonymous>)
+          at asyncGeneratorStep (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+          at _next (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+          at /workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:22:7
+          at new Promise (<anonymous>)
+          at Object.<anonymous> (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:14:12)
+          at Promise.finally.completed (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+          at new Promise (<anonymous>)
+          at callAsyncCircusFn (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+          at _callCircusTest (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)
+          at _runTestInContext (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)
+          at runTestWithContext (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:996:5)
+          at _runTestsForDescribeBlockOnce (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1008:11)
+          at _runTestsForDescribeBlock (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+          at _runTestsForDescribeBlockOnce (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+          at _runTestsForDescribeBlock (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+          at run (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+          at runAndTransformResultsToJestFormat (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+          at jestAdapter (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/runner.js:111:19)
+          at runTestInternal (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-runner/build/index.js:247:16)
+          at runTest (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-runner/build/index.js:315:7)
+
+      169 |
+      170 |   } catch (error) {
+    > 171 |     console.error(
+          |             ^
+      172 |       'Error loading workouts:',
+      173 |       error
+      174 |     );
+
+      at error (Service/Storage.js:171:13)
+          at Generator.throw (<anonymous>)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _throw (node_modules/@babel/runtime/helpers/asyncToGenerator.js:20:9)
+
+    console.error
+      Error saving workouts: Error: Storage write failed
+          at Object.<anonymous> (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/__tests__/storage.test.js:229:7)
+          at Generator.next (<anonymous>)
+          at asyncGeneratorStep (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+          at _next (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:17:9)
+          at /workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:22:7
+          at new Promise (<anonymous>)
+          at Object.<anonymous> (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/@babel/runtime/helpers/asyncToGenerator.js:14:12)
+          at Promise.finally.completed (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)
+          at new Promise (<anonymous>)
+          at callAsyncCircusFn (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)
+          at _callCircusTest (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)
+          at _runTestInContext (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)
+          at runTestWithContext (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:996:5)
+          at _runTestsForDescribeBlockOnce (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1008:11)
+          at _runTestsForDescribeBlock (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+          at _runTestsForDescribeBlockOnce (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)
+          at _runTestsForDescribeBlock (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:824:5)
+          at run (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:789:3)
+          at runAndTransformResultsToJestFormat (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)
+          at jestAdapter (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-circus/build/runner.js:111:19)
+          at runTestInternal (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-runner/build/index.js:247:16)
+          at runTest (/workspaces/CS624-Workout_Tracker_App/CS624-Workout_Tracker_App/node_modules/jest-runner/build/index.js:315:7)
+
+      205 |
+      206 |   } catch (error) {
+    > 207 |     console.error(
+          |             ^
+      208 |       'Error saving workouts:',
+      209 |       error
+      210 |     );
+
+      at error (Service/Storage.js:207:13)
+          at Generator.throw (<anonymous>)
+      at asyncGeneratorStep (node_modules/@babel/runtime/helpers/asyncToGenerator.js:3:17)
+      at _throw (node_modules/@babel/runtime/helpers/asyncToGenerator.js:20:9)
+
+
+Test Suites: 5 passed, 5 total
+Tests:       80 passed, 80 total
+Snapshots:   0 total
+Time:        1.014 s, estimated 4 s
+Ran all test suites.

@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   StyleSheet,
+  Alert,
+  Platform,
 } from 'react-native';
 
 import {
@@ -35,6 +37,11 @@ import {
   saveStoredWorkouts,
 } from './Service/Storage';
 
+import {
+  isFutureDate,
+  getInitialDate,
+} from './utils/validation';
+
 const Stack = createNativeStackNavigator();
 
 // Shared application colors.
@@ -58,7 +65,6 @@ const APP_THEME = {
 
   colors: {
     ...DefaultTheme.colors,
-
     primary: COLORS.blue,
     background: COLORS.background,
     card: COLORS.navy,
@@ -67,6 +73,26 @@ const APP_THEME = {
     notification: COLORS.red,
   },
 };
+
+// Display a message on both web and native platforms.
+function showMessage(title, message) {
+  if (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    typeof window.alert === 'function'
+  ) {
+    window.alert(`${title}\n\n${message}`);
+    return;
+  }
+
+  Alert.alert(title, message);
+}
+
+// Check whether a workout is scheduled for a future date.
+// getInitialDate supports both current and legacy records.
+function isFutureWorkout(workout) {
+  return isFutureDate(getInitialDate(workout));
+}
 
 export default function App() {
   // Shared workout records and change revision.
@@ -241,44 +267,117 @@ export default function App() {
 
   // Update an existing workout.
   function updateWorkout(updatedWorkout) {
-    setWorkoutState(current => ({
-      workouts: current.workouts.map(
+    setWorkoutState(current => {
+      const workoutExists = current.workouts.some(
         workout =>
-          workout.id === updatedWorkout.id
-            ? updatedWorkout
-            : workout
-      ),
+          String(workout.id) ===
+          String(updatedWorkout.id)
+      );
 
-      revision: current.revision + 1,
-    }));
+      if (!workoutExists) {
+        return current;
+      }
+
+      return {
+        workouts: current.workouts.map(
+          workout =>
+            String(workout.id) ===
+            String(updatedWorkout.id)
+              ? updatedWorkout
+              : workout
+        ),
+
+        revision: current.revision + 1,
+      };
+    });
   }
 
-  // Delete a workout.
+  // Delete an existing workout.
   function deleteWorkout(id) {
-    setWorkoutState(current => ({
-      workouts: current.workouts.filter(
-        workout => workout.id !== id
-      ),
+    setWorkoutState(current => {
+      const workoutExists = current.workouts.some(
+        workout =>
+          String(workout.id) === String(id)
+      );
 
-      revision: current.revision + 1,
-    }));
+      if (!workoutExists) {
+        return current;
+      }
+
+      return {
+        workouts: current.workouts.filter(
+          workout =>
+            String(workout.id) !== String(id)
+        ),
+
+        revision: current.revision + 1,
+      };
+    });
   }
 
   // Toggle workout completion status.
+  // Prevent future workouts from being completed.
   function toggleWorkoutCompletion(id) {
-    setWorkoutState(current => ({
-      workouts: current.workouts.map(
-        workout =>
-          workout.id === id
-            ? {
-                ...workout,
-                completed: !workout.completed,
-              }
-            : workout
-      ),
+    const selectedWorkout = workouts.find(
+      workout =>
+        String(workout.id) === String(id)
+    );
 
-      revision: current.revision + 1,
-    }));
+    // Ignore invalid or missing workout IDs.
+    if (!selectedWorkout) {
+      return;
+    }
+
+    // Prevent a future pending workout from being
+    // marked as completed.
+    if (
+      !selectedWorkout.completed &&
+      isFutureWorkout(selectedWorkout)
+    ) {
+      showMessage(
+        'Future Workout',
+        'A future workout cannot be marked as completed. ' +
+        'Please wait until the scheduled workout date ' +
+        'or edit the workout date.'
+      );
+
+      return;
+    }
+
+    // Use a functional state update to protect against
+    // stale workout records during rapid interactions.
+    setWorkoutState(current => {
+      const currentWorkout = current.workouts.find(
+        workout =>
+          String(workout.id) === String(id)
+      );
+
+      if (!currentWorkout) {
+        return current;
+      }
+
+      // Defensive validation at the state level.
+      if (
+        !currentWorkout.completed &&
+        isFutureWorkout(currentWorkout)
+      ) {
+        return current;
+      }
+
+      return {
+        workouts: current.workouts.map(
+          workout =>
+            String(workout.id) === String(id)
+              ? {
+                  ...workout,
+                  completed: !workout.completed,
+                }
+              : workout
+        ),
+
+        revision: current.revision + 1,
+      };
+    });
   }
 
   // Retry reading saved data.
@@ -297,6 +396,7 @@ export default function App() {
   // Warn browser users before leaving with unsaved data.
   useEffect(() => {
     if (
+      Platform.OS !== 'web' ||
       typeof window === 'undefined' ||
       !hasUnsavedChanges
     ) {
@@ -385,6 +485,7 @@ export default function App() {
 
           <TouchableOpacity
             accessibilityRole="button"
+            accessibilityLabel="Retry loading workouts"
             style={styles.retryButton}
             onPress={retryLoading}
           >
@@ -394,7 +495,7 @@ export default function App() {
           </TouchableOpacity>
 
           <Text style={styles.helperText}>
-            Check your browser storage settings
+            Check your device or browser storage settings
             if the problem continues.
           </Text>
 
@@ -425,7 +526,6 @@ export default function App() {
     <View style={styles.appContainer}>
 
       {/* Application storage status */}
-
       <View
         style={styles.statusBar}
         accessibilityLiveRegion="polite"
@@ -443,8 +543,7 @@ export default function App() {
               style={[
                 styles.statusDot,
                 {
-                  backgroundColor:
-                    statusColor,
+                  backgroundColor: statusColor,
                 },
               ]}
             />
@@ -485,7 +584,6 @@ export default function App() {
       </View>
 
       {/* Visible storage error banner */}
-
       {saveError !== '' && (
         <View
           style={styles.errorBanner}
@@ -506,6 +604,7 @@ export default function App() {
 
           <TouchableOpacity
             accessibilityRole="button"
+            accessibilityLabel="Retry saving workout changes"
             onPress={retrySaving}
             disabled={saving}
             style={[
@@ -522,7 +621,6 @@ export default function App() {
       )}
 
       {/* Application navigation */}
-
       <View style={styles.navigationContainer}>
 
         <NavigationContainer theme={APP_THEME}>
@@ -543,8 +641,7 @@ export default function App() {
               },
 
               contentStyle: {
-                backgroundColor:
-                  COLORS.background,
+                backgroundColor: COLORS.background,
               },
 
               headerShadowVisible: false,
@@ -552,9 +649,7 @@ export default function App() {
           >
 
             {/* My Workouts screen */}
-
             <Stack.Screen name="My Workouts">
-
               {props => (
                 <MyWorkoutScreen
                   {...props}
@@ -565,13 +660,10 @@ export default function App() {
                   }
                 />
               )}
-
             </Stack.Screen>
 
             {/* Add and Edit Workout screen */}
-
             <Stack.Screen name="Add/Edit Workout">
-
               {props => (
                 <AddOrEditWorkoutScreen
                   {...props}
@@ -580,20 +672,16 @@ export default function App() {
                   updateWorkout={updateWorkout}
                 />
               )}
-
             </Stack.Screen>
 
             {/* My Progress screen */}
-
             <Stack.Screen name="My Progress">
-
               {props => (
                 <WorkoutScreen
                   {...props}
                   workouts={workouts}
                 />
               )}
-
             </Stack.Screen>
 
           </Stack.Navigator>
@@ -607,8 +695,8 @@ export default function App() {
 }
 
 // Application-level styles.
-
 const styles = StyleSheet.create({
+
   appContainer: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -780,34 +868,36 @@ const styles = StyleSheet.create({
   },
 
   bannerTitle: {
-    color: COLORS.red,
     fontSize: 15,
     fontWeight: 'bold',
+    color: COLORS.red,
     marginBottom: 4,
   },
 
   bannerMessage: {
-    color: COLORS.red,
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
+    color: COLORS.red,
   },
 
   bannerButton: {
     backgroundColor: COLORS.red,
-    borderRadius: 8,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 44,
+    paddingVertical: 10,
+    borderRadius: 8,
+    minHeight: 42,
+    alignItems: 'center',
     justifyContent: 'center',
   },
 
   bannerButtonText: {
     color: COLORS.white,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: 'bold',
   },
 
   disabled: {
-    opacity: 0.5,
+    opacity: 0.6,
   },
+
 });

@@ -12,6 +12,13 @@ import {
   StyleSheet,
 } from 'react-native';
 
+// Centralized workout filtering utilities.
+import {
+  getWorkoutSummary,
+  filterWorkouts,
+} from '../utils/workoutFilters';
+
+// Application colors.
 const COLORS = {
   navy: '#19365A',
   blue: '#2563EB',
@@ -25,30 +32,6 @@ const COLORS = {
   background: '#F1F5F9',
   white: '#FFFFFF',
 };
-
-// Support existing TP02 workout dates and IDs.
-function workoutTime(workout) {
-  const date = String(workout.date ?? '');
-  const id = String(workout.id ?? '');
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    const parsed = Date.parse(`${date}T00:00:00`);
-
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-
-  const timestamp = /^(\d{13})-/.exec(id);
-
-  if (timestamp) {
-    return Number(timestamp[1]);
-  }
-
-  const parsed = Date.parse(date);
-
-  return Number.isFinite(parsed) ? parsed : null;
-}
 
 // Reusable action button.
 function ActionButton({
@@ -76,12 +59,17 @@ function ActionButton({
 }
 
 // Reusable filter and sorting button.
-function Choice({ title, selected, onPress }) {
+function Choice({
+  title,
+  selected,
+  onPress,
+}) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      activeOpacity={0.75}
       style={[
         styles.choice,
         selected && styles.choiceSelected,
@@ -99,74 +87,71 @@ function Choice({ title, selected, onPress }) {
   );
 }
 
+// Reusable summary statistic.
+function SummaryStat({
+  label,
+  value,
+}) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>
+        {value}
+      </Text>
+
+      <Text style={styles.statLabel}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+// Main My Workouts screen.
 export default function MyWorkoutScreen({
   navigation,
   workouts = [],
   deleteWorkout,
   toggleWorkoutCompletion,
 }) {
+  // Search, filter and sorting state.
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [sort, setSort] = useState('newest');
 
-  // Calculate workout summary.
-  const total = workouts.length;
+  const [filter, setFilter] =
+    useState('all');
 
-  const completed = workouts.filter(
-    item => item.completed
-  ).length;
+  const [sort, setSort] =
+    useState('newest');
 
-  const pending = total - completed;
+  // Calculate summary statistics using
+  // the centralized utility module.
+  const {
+    total,
+    completed,
+    pending,
+    percent,
+  } = useMemo(
+    () => getWorkoutSummary(workouts),
+    [workouts]
+  );
 
-  const percent =
-    total > 0 ? (completed / total) * 100 : 0;
+  // Search, filter and sort workouts using
+  // the centralized utility module.
+  const visibleWorkouts = useMemo(
+    () =>
+      filterWorkouts(workouts, {
+        search,
+        status: filter,
+        sort,
+      }),
+    [workouts, search, filter, sort]
+  );
 
-  // Search, filter and sort workout history.
-  const visibleWorkouts = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  // Determine whether filters are active.
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    filter !== 'all' ||
+    sort !== 'newest';
 
-    return workouts
-      .map((item, index) => ({
-        item,
-        index,
-        time: workoutTime(item),
-      }))
-      .filter(({ item }) => {
-        const matchesSearch = String(
-          item.name ?? ''
-        )
-          .toLowerCase()
-          .includes(query);
-
-        const matchesStatus =
-          filter === 'all' ||
-          (filter === 'completed' &&
-            item.completed) ||
-          (filter === 'pending' &&
-            !item.completed);
-
-        return matchesSearch && matchesStatus;
-      })
-      .sort((a, b) => {
-        if (a.time === null && b.time !== null) {
-          return 1;
-        }
-
-        if (b.time === null && a.time !== null) {
-          return -1;
-        }
-
-        const difference =
-          sort === 'newest'
-            ? b.time - a.time
-            : a.time - b.time;
-
-        return difference || a.index - b.index;
-      })
-      .map(({ item }) => item);
-  }, [workouts, search, filter, sort]);
-
-  // Reset search, filters and sorting.
+  // Reset all search and filter settings.
   function resetFilters() {
     setSearch('');
     setFilter('all');
@@ -174,14 +159,19 @@ export default function MyWorkoutScreen({
   }
 
   // Browser and mobile-compatible deletion.
-  function confirmDelete(id) {
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm(
-        'Are you sure you want to delete this workout?'
-      );
+  function confirmDelete(workout) {
+    const message =
+      `Are you sure you want to delete "${workout.name}"?`;
+
+    if (
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined'
+    ) {
+      const confirmed =
+        window.confirm(message);
 
       if (confirmed) {
-        deleteWorkout(id);
+        deleteWorkout(workout.id);
       }
 
       return;
@@ -189,7 +179,7 @@ export default function MyWorkoutScreen({
 
     Alert.alert(
       'Delete Workout',
-      'Are you sure you want to delete this workout?',
+      message,
       [
         {
           text: 'Cancel',
@@ -198,7 +188,8 @@ export default function MyWorkoutScreen({
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => deleteWorkout(id),
+          onPress: () =>
+            deleteWorkout(workout.id),
         },
       ]
     );
@@ -211,6 +202,7 @@ export default function MyWorkoutScreen({
       {/* Workout summary dashboard */}
 
       <View style={styles.hero}>
+
         <Text style={styles.eyebrow}>
           WORKOUT TRACKER
         </Text>
@@ -220,30 +212,39 @@ export default function MyWorkoutScreen({
         </Text>
 
         <Text style={styles.subtitle}>
-          Plan and track your daily exercises.
+          Plan, organize and track your daily exercises.
         </Text>
 
         <View style={styles.row}>
-          {[
-            ['Total', total],
-            ['Completed', completed],
-            ['Pending', pending],
-          ].map(([label, value]) => (
-            <View key={label} style={styles.stat}>
-              <Text style={styles.statValue}>
-                {value}
-              </Text>
 
-              <Text style={styles.statLabel}>
-                {label}
-              </Text>
-            </View>
-          ))}
+          <SummaryStat
+            label="Total"
+            value={total}
+          />
+
+          <SummaryStat
+            label="Completed"
+            value={completed}
+          />
+
+          <SummaryStat
+            label="Pending"
+            value={pending}
+          />
+
         </View>
 
-        <Text style={styles.progressText}>
-          Overall completion: {percent.toFixed(1)}%
-        </Text>
+        <View style={styles.progressHeading}>
+
+          <Text style={styles.progressText}>
+            Overall Completion
+          </Text>
+
+          <Text style={styles.progressPercentage}>
+            {percent.toFixed(1)}%
+          </Text>
+
+        </View>
 
         <View
           style={styles.progressTrack}
@@ -255,19 +256,29 @@ export default function MyWorkoutScreen({
           <View
             style={[
               styles.progressFill,
-              { width: `${percent}%` },
+              {
+                width: `${Math.min(100, percent)}%`,
+              },
             ]}
           />
         </View>
+
+        <Text style={styles.progressDescription}>
+          {completed} of {total} workouts completed
+        </Text>
+
       </View>
 
-      {/* Navigation buttons */}
+      {/* Main navigation buttons */}
 
       <View style={styles.navigationButtons}>
+
         <ActionButton
           title="+ Add New Workout"
           onPress={() =>
-            navigation.navigate('Add/Edit Workout')
+            navigation.navigate(
+              'Add/Edit Workout'
+            )
           }
         />
 
@@ -275,254 +286,413 @@ export default function MyWorkoutScreen({
           title="View My Progress"
           color={COLORS.teal}
           onPress={() =>
-            navigation.navigate('My Progress')
+            navigation.navigate(
+              'My Progress'
+            )
           }
         />
+
       </View>
 
-      {/* Workout history search */}
+      {/* Search and filter section */}
 
-      <Text style={styles.sectionTitle}>
-        Workout History
-      </Text>
+      <View style={styles.filterCard}>
 
-      <View style={styles.searchBox}>
-        <TextInput
-          style={styles.searchInput}
-          accessibilityLabel="Search saved workouts"
-          placeholder="Search exercise name..."
-          placeholderTextColor={COLORS.muted}
-          value={search}
-          onChangeText={setSearch}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-
-        {search.length > 0 && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            onPress={() => setSearch('')}
-            style={styles.clearButton}
-          >
-            <Text style={styles.link}>
-              Clear
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Status filters */}
-
-      <Text style={styles.label}>
-        Filter by Status
-      </Text>
-
-      <View style={styles.row}>
-        <Choice
-          title="All"
-          selected={filter === 'all'}
-          onPress={() => setFilter('all')}
-        />
-
-        <Choice
-          title="Completed"
-          selected={filter === 'completed'}
-          onPress={() => setFilter('completed')}
-        />
-
-        <Choice
-          title="Pending"
-          selected={filter === 'pending'}
-          onPress={() => setFilter('pending')}
-        />
-      </View>
-
-      {/* Sorting options */}
-
-      <Text style={styles.label}>
-        Sort by Date
-      </Text>
-
-      <View style={styles.row}>
-        <Choice
-          title="Newest First"
-          selected={sort === 'newest'}
-          onPress={() => setSort('newest')}
-        />
-
-        <Choice
-          title="Oldest First"
-          selected={sort === 'oldest'}
-          onPress={() => setSort('oldest')}
-        />
-      </View>
-
-      {/* Search results summary */}
-
-      <View style={styles.resultsRow}>
-        <Text style={styles.detail}>
-          Showing {visibleWorkouts.length} of {total} workouts
+        <Text style={styles.sectionTitle}>
+          Workout History
         </Text>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={resetFilters}
-          style={styles.clearButton}
-        >
-          <Text style={styles.link}>
-            Reset Filters
+        <Text style={styles.helper}>
+          Search your saved workouts and organize
+          them by status or date.
+        </Text>
+
+        {/* Search workout history */}
+
+        <Text style={styles.label}>
+          Search Workouts
+        </Text>
+
+        <View style={styles.searchBox}>
+
+          <TextInput
+            style={styles.searchInput}
+            accessibilityLabel="Search saved workouts"
+            placeholder="Search name, category or notes..."
+            placeholderTextColor={COLORS.muted}
+            value={search}
+            onChangeText={setSearch}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+
+          {search.length > 0 && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setSearch('')}
+              style={styles.clearButton}
+            >
+              <Text style={styles.link}>
+                Clear
+              </Text>
+            </TouchableOpacity>
+          )}
+
+        </View>
+
+        {/* Completion status filters */}
+
+        <Text style={styles.label}>
+          Filter by Status
+        </Text>
+
+        <View style={styles.row}>
+
+          <Choice
+            title={`All (${total})`}
+            selected={filter === 'all'}
+            onPress={() =>
+              setFilter('all')
+            }
+          />
+
+          <Choice
+            title={`Completed (${completed})`}
+            selected={
+              filter === 'completed'
+            }
+            onPress={() =>
+              setFilter('completed')
+            }
+          />
+
+          <Choice
+            title={`Pending (${pending})`}
+            selected={
+              filter === 'pending'
+            }
+            onPress={() =>
+              setFilter('pending')
+            }
+          />
+
+        </View>
+
+        {/* Date sorting */}
+
+        <Text style={styles.label}>
+          Sort by Date
+        </Text>
+
+        <View style={styles.row}>
+
+          <Choice
+            title="Newest First"
+            selected={sort === 'newest'}
+            onPress={() =>
+              setSort('newest')
+            }
+          />
+
+          <Choice
+            title="Oldest First"
+            selected={sort === 'oldest'}
+            onPress={() =>
+              setSort('oldest')
+            }
+          />
+
+        </View>
+
+        {/* Search result summary */}
+
+        <View style={styles.resultsRow}>
+
+          <Text style={styles.resultsText}>
+            Showing {visibleWorkouts.length} of
+            {' '}
+            {total} workouts
           </Text>
-        </TouchableOpacity>
+
+          {hasActiveFilters && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={resetFilters}
+              style={styles.clearButton}
+            >
+              <Text style={styles.link}>
+                Reset Filters
+              </Text>
+            </TouchableOpacity>
+          )}
+
+        </View>
+
       </View>
+
     </View>
   );
 
+  // Display an individual workout.
+  function renderWorkout({ item }) {
+    const isCompleted =
+      item.completed === true;
+
+    const durationOnly =
+      item.type === 'duration';
+
+    return (
+      <View style={styles.card}>
+
+        {/* Workout name and completion status */}
+
+        <View style={styles.cardHeading}>
+
+          <Text style={styles.exerciseName}>
+            {item.name}
+          </Text>
+
+          <View
+            style={[
+              styles.statusPill,
+              {
+                backgroundColor: isCompleted
+                  ? '#DCFCE7'
+                  : '#FEF3C7',
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                {
+                  color: isCompleted
+                    ? COLORS.green
+                    : COLORS.amber,
+                },
+              ]}
+            >
+              {isCompleted
+                ? 'Completed'
+                : 'Pending'}
+            </Text>
+          </View>
+
+        </View>
+
+        {/* Workout category and exercise type */}
+
+        <View style={styles.tagRow}>
+
+          {Boolean(item.category) && (
+            <View style={styles.categoryTag}>
+              <Text style={styles.categoryText}>
+                {item.category}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.typeTag}>
+            <Text style={styles.typeText}>
+              {durationOnly
+                ? 'Duration-based'
+                : 'Repetition-based'}
+            </Text>
+          </View>
+
+        </View>
+
+        {/* Workout numerical details */}
+
+        <View style={styles.detailGrid}>
+
+          {!durationOnly && (
+            <>
+              <View style={styles.detailBox}>
+
+                <Text style={styles.detailValue}>
+                  {item.sets}
+                </Text>
+
+                <Text style={styles.detailLabel}>
+                  Sets
+                </Text>
+
+              </View>
+
+              <View style={styles.detailBox}>
+
+                <Text style={styles.detailValue}>
+                  {item.reps}
+                </Text>
+
+                <Text style={styles.detailLabel}>
+                  Repetitions
+                </Text>
+
+              </View>
+            </>
+          )}
+
+          <View style={styles.detailBox}>
+
+            <Text style={styles.detailValue}>
+              {item.duration}
+            </Text>
+
+            <Text style={styles.detailLabel}>
+              Minutes
+            </Text>
+
+          </View>
+
+        </View>
+
+        {/* Workout date */}
+
+        <Text style={styles.detail}>
+          Workout Date: {item.date}
+        </Text>
+
+        {/* Optional workout notes */}
+
+        {Boolean(item.notes) && (
+          <View style={styles.notesBox}>
+
+            <Text style={styles.notesTitle}>
+              Workout Notes
+            </Text>
+
+            <Text style={styles.notesText}>
+              {item.notes}
+            </Text>
+
+          </View>
+        )}
+
+        {/* Completion status button */}
+
+        <ActionButton
+          title={
+            isCompleted
+              ? 'Mark as Incomplete'
+              : 'Mark as Completed'
+          }
+          color={
+            isCompleted
+              ? COLORS.teal
+              : COLORS.green
+          }
+          onPress={() =>
+            toggleWorkoutCompletion(item.id)
+          }
+        />
+
+        {/* Edit and delete actions */}
+
+        <View style={styles.row}>
+
+          <ActionButton
+            title="Edit Workout"
+            style={styles.flexButton}
+            onPress={() =>
+              navigation.navigate(
+                'Add/Edit Workout',
+                {
+                  workoutId: item.id,
+                }
+              )
+            }
+          />
+
+          <ActionButton
+            title="Delete Workout"
+            color={COLORS.red}
+            style={styles.flexButton}
+            onPress={() =>
+              confirmDelete(item)
+            }
+          />
+
+        </View>
+
+      </View>
+    );
+  }
+
+  // Empty workout history or search result.
+  const emptyComponent = (
+    <View style={styles.empty}>
+
+      <Text style={styles.emptyTitle}>
+        {total === 0
+          ? 'No Workouts Yet'
+          : 'No Matching Workouts'}
+      </Text>
+
+      <Text style={styles.emptyText}>
+        {total === 0
+          ? 'Add your first workout to start tracking your fitness progress.'
+          : 'Try another exercise name, category or note, or reset your filters.'}
+      </Text>
+
+      {total === 0 ? (
+        <ActionButton
+          title="+ Add Your First Workout"
+          onPress={() =>
+            navigation.navigate(
+              'Add/Edit Workout'
+            )
+          }
+        />
+      ) : (
+        <ActionButton
+          title="Reset Filters"
+          onPress={resetFilters}
+        />
+      )}
+
+    </View>
+  );
+
+  // Main application interface.
   return (
     <View style={styles.container}>
+
       <View style={styles.pageContent}>
+
         <FlatList
           contentContainerStyle={styles.list}
           data={visibleWorkouts}
           keyExtractor={item => String(item.id)}
           ListHeaderComponent={header}
+          ListEmptyComponent={emptyComponent}
+          renderItem={renderWorkout}
           keyboardShouldPersistTaps="handled"
+          ListFooterComponent={
+            <View style={styles.footer}>
 
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.sectionTitle}>
-                {total === 0
-                  ? 'No Workouts Yet'
-                  : 'No Matching Workouts'}
+              <Text style={styles.footerText}>
+                Your workout information is saved
+                locally in your browser or device.
               </Text>
 
-              <Text style={styles.emptyText}>
-                {total === 0
-                  ? 'Add your first workout to start tracking your progress.'
-                  : 'Try another search or reset your filters.'}
+              <Text style={styles.versionText}>
+                CS624 Software Engineering | Workout Tracker
               </Text>
 
-              {total > 0 && (
-                <ActionButton
-                  title="Reset Filters"
-                  onPress={resetFilters}
-                />
-              )}
             </View>
           }
-
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-
-              {/* Exercise name and status */}
-
-              <View style={styles.cardHeading}>
-                <Text style={styles.exerciseName}>
-                  {item.name}
-                </Text>
-
-                <View
-                  style={[
-                    styles.statusPill,
-                    {
-                      backgroundColor: item.completed
-                        ? '#DCFCE7'
-                        : '#FEF3C7',
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusText,
-                      {
-                        color: item.completed
-                          ? COLORS.green
-                          : COLORS.amber,
-                      },
-                    ]}
-                  >
-                    {item.completed
-                      ? 'Completed'
-                      : 'Pending'}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Workout details */}
-
-              {item.category && (
-                <Text style={styles.detail}>
-                  Category: {item.category}
-                </Text>
-              )}
-
-              {item.type !== 'duration' && (
-                <Text style={styles.detail}>
-                  {item.sets} sets · {item.reps} repetitions
-                </Text>
-              )}
-
-              <Text style={styles.detail}>
-                Duration: {item.duration} minutes
-              </Text>
-
-              <Text style={styles.detail}>
-                Date: {item.date}
-              </Text>
-
-              {item.notes && (
-                <Text style={styles.detail}>
-                  Notes: {item.notes}
-                </Text>
-              )}
-
-              {/* Completion status button */}
-
-              <ActionButton
-                title={
-                  item.completed
-                    ? 'Mark as Incomplete'
-                    : 'Mark as Completed'
-                }
-                color={COLORS.teal}
-                onPress={() =>
-                  toggleWorkoutCompletion(item.id)
-                }
-              />
-
-              {/* Edit and delete buttons */}
-
-              <View style={styles.row}>
-                <ActionButton
-                  title="Edit Workout"
-                  style={styles.flexButton}
-                  onPress={() =>
-                    navigation.navigate(
-                      'Add/Edit Workout',
-                      { workoutId: item.id }
-                    )
-                  }
-                />
-
-                <ActionButton
-                  title="Delete Workout"
-                  color={COLORS.red}
-                  style={styles.flexButton}
-                  onPress={() =>
-                    confirmDelete(item.id)
-                  }
-                />
-              </View>
-            </View>
-          )}
         />
+
       </View>
+
     </View>
   );
 }
 
 // Application styling.
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -544,7 +714,7 @@ const styles = StyleSheet.create({
   hero: {
     backgroundColor: COLORS.navy,
     borderRadius: 14,
-    padding: 22,
+    padding: 24,
     marginBottom: 16,
   },
 
@@ -565,8 +735,9 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 15,
     color: '#DBEAFE',
-    marginTop: 4,
-    marginBottom: 18,
+    marginTop: 5,
+    marginBottom: 20,
+    lineHeight: 22,
   },
 
   row: {
@@ -578,7 +749,7 @@ const styles = StyleSheet.create({
   stat: {
     flex: 1,
     minWidth: 75,
-    paddingVertical: 15,
+    paddingVertical: 18,
     paddingHorizontal: 6,
     backgroundColor: '#28486C',
     borderRadius: 10,
@@ -586,7 +757,7 @@ const styles = StyleSheet.create({
   },
 
   statValue: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: 'bold',
     color: COLORS.white,
   },
@@ -594,15 +765,28 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 13,
     color: '#E0ECFA',
-    marginTop: 4,
+    marginTop: 5,
+    textAlign: 'center',
+  },
+
+  progressHeading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 20,
+    marginBottom: 10,
   },
 
   progressText: {
     color: COLORS.white,
-    marginTop: 18,
-    marginBottom: 8,
     fontSize: 15,
     fontWeight: '600',
+  },
+
+  progressPercentage: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#86EFAC',
   },
 
   progressTrack: {
@@ -618,8 +802,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#86EFAC',
   },
 
+  progressDescription: {
+    fontSize: 12,
+    color: '#DBEAFE',
+    marginTop: 8,
+  },
+
   navigationButtons: {
-    marginBottom: 8,
+    marginBottom: 6,
   },
 
   button: {
@@ -644,11 +834,27 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
 
+  filterCard: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 18,
+    marginBottom: 16,
+  },
+
   sectionTitle: {
     fontSize: 22,
     fontWeight: 'bold',
     color: COLORS.ink,
-    marginVertical: 12,
+    marginBottom: 8,
+  },
+
+  helper: {
+    fontSize: 13,
+    color: COLORS.muted,
+    lineHeight: 20,
+    marginBottom: 8,
   },
 
   label: {
@@ -670,9 +876,10 @@ const styles = StyleSheet.create({
 
   searchInput: {
     flex: 1,
+    minWidth: 0,
     minHeight: 48,
     paddingHorizontal: 14,
-    fontSize: 16,
+    fontSize: 15,
     color: COLORS.ink,
   },
 
@@ -707,7 +914,7 @@ const styles = StyleSheet.create({
   },
 
   choiceText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: COLORS.ink,
     textAlign: 'center',
@@ -722,7 +929,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
+    minHeight: 44,
+    marginTop: 12,
+  },
+
+  resultsText: {
+    fontSize: 13,
+    color: COLORS.muted,
   },
 
   card: {
@@ -745,7 +958,7 @@ const styles = StyleSheet.create({
 
   exerciseName: {
     flexShrink: 1,
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: 'bold',
     color: COLORS.ink,
   },
@@ -761,23 +974,138 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  detail: {
-    fontSize: 15,
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+
+  categoryTag: {
+    backgroundColor: '#DBEAFE',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+  },
+
+  categoryText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.navy,
+  },
+
+  typeTag: {
+    backgroundColor: '#E2E8F0',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+  },
+
+  typeText: {
+    fontSize: 12,
+    fontWeight: '600',
     color: COLORS.muted,
-    marginBottom: 8,
+  },
+
+  detailGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
+  },
+
+  detailBox: {
+    flex: 1,
+    minWidth: 75,
+    backgroundColor: COLORS.background,
+    borderRadius: 8,
+    padding: 12,
+    alignItems: 'center',
+  },
+
+  detailValue: {
+    fontSize: 23,
+    fontWeight: 'bold',
+    color: COLORS.blue,
+  },
+
+  detailLabel: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+
+  detail: {
+    fontSize: 14,
+    color: COLORS.muted,
+    marginBottom: 14,
+  },
+
+  notesBox: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 14,
+  },
+
+  notesTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+    marginBottom: 5,
+  },
+
+  notesText: {
+    fontSize: 14,
+    color: COLORS.muted,
+    lineHeight: 21,
   },
 
   empty: {
     backgroundColor: COLORS.white,
     borderRadius: 12,
-    padding: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 28,
     alignItems: 'center',
+  },
+
+  emptyTitle: {
+    fontSize: 21,
+    fontWeight: 'bold',
+    color: COLORS.ink,
+    marginBottom: 10,
+    textAlign: 'center',
   },
 
   emptyText: {
     color: COLORS.muted,
     textAlign: 'center',
-    fontSize: 15,
-    marginBottom: 14,
+    fontSize: 14,
+    lineHeight: 22,
+    marginBottom: 18,
+  },
+
+  footer: {
+    paddingTop: 10,
+    paddingBottom: 16,
+    alignItems: 'center',
+  },
+
+  footerText: {
+    color: COLORS.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+
+  versionText: {
+    color: COLORS.muted,
+    fontSize: 11,
+    textAlign: 'center',
+    marginTop: 10,
   },
 });

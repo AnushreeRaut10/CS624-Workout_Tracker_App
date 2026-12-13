@@ -12,12 +12,21 @@ import {
   StyleSheet,
 } from 'react-native';
 
+// Exercise library imports.
 import {
   searchExercises,
   exerciseCategories,
   findExerciseByName,
 } from '../Data/Exercise';
 
+// Centralized validation utilities.
+import {
+  getInitialDate,
+  validateWorkoutForm,
+  normalizeWorkoutInput,
+} from '../utils/validation';
+
+// Application colors.
 const COLORS = {
   navy: '#19365A',
   blue: '#2563EB',
@@ -31,73 +40,6 @@ const COLORS = {
   white: '#FFFFFF',
 };
 
-// Convert a Date into a local YYYY-MM-DD value.
-function formatLocalDate(date) {
-  const year = date.getFullYear();
-
-  const month = String(
-    date.getMonth() + 1
-  ).padStart(2, '0');
-
-  const day = String(
-    date.getDate()
-  ).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-}
-
-// Validate a date without allowing invalid
-// dates such as February 31.
-function isValidDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const date = new Date(
-    `${value}T00:00:00`
-  );
-
-  return (
-    Number.isFinite(date.getTime()) &&
-    formatLocalDate(date) === value
-  );
-}
-
-// Support older TP02 workout dates.
-function getInitialDate(workout) {
-  if (!workout) {
-    return formatLocalDate(new Date());
-  }
-
-  const value = String(workout.date ?? '');
-
-  if (isValidDate(value)) {
-    return value;
-  }
-
-  const timestamp = /^(\d{13})-/.exec(
-    String(workout.id ?? '')
-  );
-
-  if (timestamp) {
-    const date = new Date(
-      Number(timestamp[1])
-    );
-
-    if (Number.isFinite(date.getTime())) {
-      return formatLocalDate(date);
-    }
-  }
-
-  const parsed = new Date(value);
-
-  if (Number.isFinite(parsed.getTime())) {
-    return formatLocalDate(parsed);
-  }
-
-  return '';
-}
-
 // Reusable selection button.
 function Choice({
   title,
@@ -109,6 +51,7 @@ function Choice({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      activeOpacity={0.75}
       style={[
         styles.choice,
         selected && styles.selectedChoice,
@@ -126,7 +69,7 @@ function Choice({
   );
 }
 
-// Web-compatible date input.
+// Reusable web-compatible date input.
 function WorkoutDateInput({
   value,
   onChange,
@@ -136,8 +79,10 @@ function WorkoutDateInput({
       type: 'date',
       value: value,
       'aria-label': 'Workout date',
+
       onChange: event =>
         onChange(event.target.value),
+
       style: {
         width: '100%',
         minHeight: 48,
@@ -164,7 +109,7 @@ function WorkoutDateInput({
   );
 }
 
-// Keep the existing navigation and workout props.
+// Main Add/Edit Workout screen.
 export default function AddOrEditWorkoutScreen({
   route,
   navigation,
@@ -172,13 +117,14 @@ export default function AddOrEditWorkoutScreen({
   addWorkout,
   updateWorkout,
 }) {
-  const workoutId = route.params?.workoutId;
+  const workoutId = route?.params?.workoutId;
 
   const existingWorkout = workouts.find(
-    workout => workout.id === workoutId
+    workout =>
+      String(workout.id) === String(workoutId)
   );
 
-  // Reset the form when switching between records.
+  // Reset the form when switching records.
   return (
     <WorkoutForm
       key={String(workoutId ?? 'new')}
@@ -193,6 +139,7 @@ export default function AddOrEditWorkoutScreen({
   );
 }
 
+// Workout form component.
 function WorkoutForm({
   existingWorkout,
   missingWorkout,
@@ -203,6 +150,7 @@ function WorkoutForm({
   const initialExercise =
     findExerciseByName(existingWorkout?.name);
 
+  // Exercise information.
   const [exerciseName, setExerciseName] =
     useState(existingWorkout?.name ?? '');
 
@@ -217,6 +165,7 @@ function WorkoutForm({
     existingWorkout?.type ?? 'reps'
   );
 
+  // Workout numerical information.
   const [sets, setSets] = useState(
     String(existingWorkout?.sets ?? '')
   );
@@ -229,6 +178,7 @@ function WorkoutForm({
     String(existingWorkout?.duration ?? '')
   );
 
+  // Date and notes.
   const [date, setDate] = useState(
     getInitialDate(existingWorkout)
   );
@@ -237,10 +187,12 @@ function WorkoutForm({
     existingWorkout?.notes ?? ''
   );
 
+  // Workout completion status.
   const [completed, setCompleted] = useState(
     existingWorkout?.completed === true
   );
 
+  // Exercise search and filtering.
   const [search, setSearch] = useState('');
 
   const [categoryFilter, setCategoryFilter] =
@@ -249,8 +201,13 @@ function WorkoutForm({
   const [showLibrary, setShowLibrary] =
     useState(false);
 
+  // Validation messages.
   const [error, setError] = useState('');
 
+  const [fieldErrors, setFieldErrors] =
+    useState({});
+
+  // Retrieve matching exercise records.
   const results = searchExercises(
     search,
     categoryFilter
@@ -258,15 +215,24 @@ function WorkoutForm({
 
   const durationOnly = type === 'duration';
 
+  // Clear validation messages.
+  function clearErrors() {
+    setError('');
+    setFieldErrors({});
+  }
+
+  // Select an exercise from the library.
   function selectExercise(exercise) {
     setExerciseName(exercise.name);
     setCategory(exercise.category);
     setType(exercise.type);
     setSearch('');
     setShowLibrary(false);
-    setError('');
+
+    clearErrors();
   }
 
+  // Allow users to enter custom exercises.
   function changeExerciseName(value) {
     setExerciseName(value);
 
@@ -277,105 +243,54 @@ function WorkoutForm({
       setType(match.type);
     }
 
-    setError('');
+    clearErrors();
   }
 
+  // Save a new or updated workout.
   function handleSave() {
-    setError('');
+    clearErrors();
 
-    const name = exerciseName.trim();
+    // Collect the current workout form values.
+    const formData = {
+      name: exerciseName,
+      category,
+      type,
+      sets,
+      reps,
+      duration,
+      date,
+      notes,
+      completed,
+    };
 
-    const numberOfSets = Number(sets);
-    const numberOfReps = Number(reps);
-    const durationMinutes = Number(duration);
+    // Use the centralized validation module.
+    const validation =
+      validateWorkoutForm(formData);
 
-    if (!name) {
-      setError('Please enter an exercise name.');
+    if (!validation.valid) {
+      setError(validation.firstError);
+      setFieldErrors(validation.errors);
       return;
     }
 
-    if (
-      !durationOnly &&
-      (
-        !sets.trim() ||
-        !Number.isSafeInteger(numberOfSets) ||
-        numberOfSets <= 0
-      )
-    ) {
-      setError(
-        'Sets must be a positive whole number.'
-      );
-      return;
-    }
+    // Normalize numerical and text values.
+    const normalized =
+      normalizeWorkoutInput(formData);
 
-    if (
-      !durationOnly &&
-      (
-        !reps.trim() ||
-        !Number.isSafeInteger(numberOfReps) ||
-        numberOfReps <= 0
-      )
-    ) {
-      setError(
-        'Repetitions must be a positive whole number.'
-      );
-      return;
-    }
-
-    if (
-      !duration.trim() ||
-      !Number.isFinite(durationMinutes) ||
-      durationMinutes <= 0
-    ) {
-      setError(
-        'Duration must be greater than zero.'
-      );
-      return;
-    }
-
-    if (!isValidDate(date)) {
-      setError(
-        'Please select a valid workout date.'
-      );
-      return;
-    }
-
-    if (
-      completed &&
-      date > formatLocalDate(new Date())
-    ) {
-      setError(
-        'A future workout cannot be marked as completed.'
-      );
-      return;
-    }
-
+    // Preserve existing record properties.
     const workout = {
       ...existingWorkout,
+
+      ...normalized,
 
       id:
         existingWorkout?.id ??
         `${Date.now()}-${Math.random()
           .toString(36)
           .slice(2)}`,
-
-      name,
-      category,
-      type,
-
-      sets: durationOnly ? 0 : numberOfSets,
-
-      reps: durationOnly ? 0 : numberOfReps,
-
-      duration: durationMinutes,
-
-      date,
-
-      notes: notes.trim(),
-
-      completed,
     };
 
+    // Create or update the workout record.
     if (existingWorkout) {
       updateWorkout(workout);
     } else {
@@ -385,14 +300,20 @@ function WorkoutForm({
     navigation.goBack();
   }
 
+  // Handle a missing workout record.
   if (missingWorkout) {
     return (
       <View style={styles.missing}>
+        <Text style={styles.errorTitle}>
+          Workout Not Found
+        </Text>
+
         <Text style={styles.errorText}>
           This workout could not be found.
         </Text>
 
         <TouchableOpacity
+          accessibilityRole="button"
           style={styles.primaryButton}
           onPress={() => navigation.goBack()}
         >
@@ -412,6 +333,8 @@ function WorkoutForm({
     >
       <View style={styles.page}>
 
+        {/* Application header */}
+
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>
             WORKOUT TRACKER
@@ -428,10 +351,17 @@ function WorkoutForm({
           </Text>
         </View>
 
+        {/* Exercise library */}
+
         <View style={styles.card}>
 
           <Text style={styles.sectionTitle}>
             Exercise Library
+          </Text>
+
+          <Text style={styles.helper}>
+            Search available exercises or enter
+            your own custom exercise below.
           </Text>
 
           <TextInput
@@ -445,7 +375,10 @@ function WorkoutForm({
               setSearch(value);
               setShowLibrary(true);
             }}
+            autoCorrect={false}
           />
+
+          {/* Exercise category filters */}
 
           <View style={styles.choiceRow}>
             {[
@@ -488,13 +421,19 @@ function WorkoutForm({
               {results.length === 0 ? (
                 <Text style={styles.helper}>
                   No matching exercises found.
+                  Try another search or enter
+                  a custom exercise.
                 </Text>
               ) : (
                 results.map(exercise => (
                   <TouchableOpacity
                     key={exercise.id}
                     accessibilityRole="button"
-                    style={styles.exerciseItem}
+                    style={[
+                      styles.exerciseItem,
+                      exerciseName === exercise.name &&
+                        styles.selectedExerciseItem,
+                    ]}
                     onPress={() =>
                       selectExercise(exercise)
                     }
@@ -513,10 +452,13 @@ function WorkoutForm({
                   </TouchableOpacity>
                 ))
               )}
+
             </View>
           )}
 
         </View>
+
+        {/* Workout information form */}
 
         <View style={styles.card}>
 
@@ -524,12 +466,18 @@ function WorkoutForm({
             Workout Details
           </Text>
 
+          {/* Exercise name */}
+
           <Text style={styles.label}>
             Exercise Name *
           </Text>
 
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input,
+              fieldErrors.name &&
+                styles.invalidInput,
+            ]}
             accessibilityLabel="Exercise name"
             placeholder="Example: Push-ups"
             placeholderTextColor={COLORS.muted}
@@ -537,6 +485,14 @@ function WorkoutForm({
             onChangeText={changeExerciseName}
             maxLength={100}
           />
+
+          {fieldErrors.name && (
+            <Text style={styles.fieldError}>
+              {fieldErrors.name}
+            </Text>
+          )}
+
+          {/* Workout category */}
 
           <Text style={styles.label}>
             Workout Category
@@ -548,83 +504,162 @@ function WorkoutForm({
                 key={item}
                 title={item}
                 selected={category === item}
-                onPress={() => setCategory(item)}
+                onPress={() => {
+                  setCategory(item);
+                  clearErrors();
+                }}
               />
             ))}
           </View>
+
+          {fieldErrors.category && (
+            <Text style={styles.fieldError}>
+              {fieldErrors.category}
+            </Text>
+          )}
+
+          {/* Workout type */}
 
           <Text style={styles.label}>
             Exercise Type
           </Text>
 
           <View style={styles.choiceRow}>
+
             <Choice
               title="Repetition-based"
               selected={type === 'reps'}
-              onPress={() => setType('reps')}
+              onPress={() => {
+                setType('reps');
+                clearErrors();
+              }}
             />
 
             <Choice
               title="Duration-based"
               selected={type === 'duration'}
-              onPress={() => setType('duration')}
+              onPress={() => {
+                setType('duration');
+                clearErrors();
+              }}
             />
+
           </View>
 
-          <Text style={styles.helper}>
-            {durationOnly
-              ? 'Track this activity using minutes.'
-              : 'Track this activity using sets and repetitions.'}
-          </Text>
+          {fieldErrors.type && (
+            <Text style={styles.fieldError}>
+              {fieldErrors.type}
+            </Text>
+          )}
+
+          <View style={styles.infoBox}>
+            <Text style={styles.infoText}>
+              {durationOnly
+                ? 'Duration-based exercises are tracked using minutes. Sets and repetitions are not required.'
+                : 'Repetition-based exercises are tracked using sets, repetitions and workout duration.'}
+            </Text>
+          </View>
+
+          {/* Repetition-based exercise fields */}
 
           {!durationOnly && (
             <View style={styles.numericRow}>
 
               <View style={styles.field}>
+
                 <Text style={styles.label}>
                   Number of Sets *
                 </Text>
 
                 <TextInput
-                  style={styles.input}
+                  style={[
+                    styles.input,
+                    fieldErrors.sets &&
+                      styles.invalidInput,
+                  ]}
                   accessibilityLabel="Number of sets"
                   placeholder="Example: 3"
+                  placeholderTextColor={COLORS.muted}
                   keyboardType="numeric"
                   value={sets}
-                  onChangeText={setSets}
+                  onChangeText={value => {
+                    setSets(value);
+                    clearErrors();
+                  }}
                 />
+
+                {fieldErrors.sets && (
+                  <Text style={styles.fieldError}>
+                    {fieldErrors.sets}
+                  </Text>
+                )}
+
               </View>
 
               <View style={styles.field}>
+
                 <Text style={styles.label}>
                   Repetitions *
                 </Text>
 
                 <TextInput
-                  style={styles.input}
+                  style={[
+                    styles.input,
+                    fieldErrors.reps &&
+                      styles.invalidInput,
+                  ]}
                   accessibilityLabel="Repetitions"
                   placeholder="Example: 12"
+                  placeholderTextColor={COLORS.muted}
                   keyboardType="numeric"
                   value={reps}
-                  onChangeText={setReps}
+                  onChangeText={value => {
+                    setReps(value);
+                    clearErrors();
+                  }}
                 />
+
+                {fieldErrors.reps && (
+                  <Text style={styles.fieldError}>
+                    {fieldErrors.reps}
+                  </Text>
+                )}
+
               </View>
 
             </View>
           )}
+
+          {/* Workout duration */}
 
           <Text style={styles.label}>
             Duration (Minutes) *
           </Text>
 
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input,
+              fieldErrors.duration &&
+                styles.invalidInput,
+            ]}
             accessibilityLabel="Workout duration"
             placeholder="Example: 30"
+            placeholderTextColor={COLORS.muted}
             keyboardType="numeric"
             value={duration}
-            onChangeText={setDuration}
+            onChangeText={value => {
+              setDuration(value);
+              clearErrors();
+            }}
           />
+
+          {fieldErrors.duration && (
+            <Text style={styles.fieldError}>
+              {fieldErrors.duration}
+            </Text>
+          )}
+
+          {/* Workout date */}
 
           <Text style={styles.label}>
             Workout Date *
@@ -632,8 +667,19 @@ function WorkoutForm({
 
           <WorkoutDateInput
             value={date}
-            onChange={setDate}
+            onChange={value => {
+              setDate(value);
+              clearErrors();
+            }}
           />
+
+          {fieldErrors.date && (
+            <Text style={styles.fieldError}>
+              {fieldErrors.date}
+            </Text>
+          )}
+
+          {/* Workout notes */}
 
           <Text style={styles.label}>
             Workout Notes (Optional)
@@ -643,11 +689,17 @@ function WorkoutForm({
             style={[
               styles.input,
               styles.notesInput,
+              fieldErrors.notes &&
+                styles.invalidInput,
             ]}
             accessibilityLabel="Workout notes"
             placeholder="How did your workout go?"
+            placeholderTextColor={COLORS.muted}
             value={notes}
-            onChangeText={setNotes}
+            onChangeText={value => {
+              setNotes(value);
+              clearErrors();
+            }}
             multiline
             numberOfLines={4}
             maxLength={500}
@@ -657,9 +709,18 @@ function WorkoutForm({
             {notes.length}/500 characters
           </Text>
 
+          {fieldErrors.notes && (
+            <Text style={styles.fieldError}>
+              {fieldErrors.notes}
+            </Text>
+          )}
+
+          {/* Workout completion status */}
+
           <View style={styles.statusRow}>
 
             <View style={styles.statusDescription}>
+
               <Text style={styles.label}>
                 Workout Completed
               </Text>
@@ -669,12 +730,16 @@ function WorkoutForm({
                   ? 'This workout is completed.'
                   : 'This workout is pending.'}
               </Text>
+
             </View>
 
             <Switch
               accessibilityLabel="Workout completed"
               value={completed}
-              onValueChange={setCompleted}
+              onValueChange={value => {
+                setCompleted(value);
+                clearErrors();
+              }}
               trackColor={{
                 false: '#CBD5E1',
                 true: '#86EFAC',
@@ -688,21 +753,50 @@ function WorkoutForm({
 
           </View>
 
+          {fieldErrors.completed && (
+            <Text style={styles.fieldError}>
+              {fieldErrors.completed}
+            </Text>
+          )}
+
+          {/* Required fields information */}
+
+          <Text style={styles.requiredText}>
+            * Required fields
+          </Text>
+
         </View>
+
+        {/* Validation error summary */}
 
         {error !== '' && (
           <View
             style={styles.errorBox}
             accessibilityLiveRegion="polite"
           >
-            <Text style={styles.errorText}>
-              {error}
+            <Text style={styles.errorTitle}>
+              Please Correct the Following
             </Text>
+
+            {Object.values(fieldErrors).map(
+              (message, index) => (
+                <Text
+                  key={index}
+                  style={styles.errorText}
+                >
+                  {'• '}{message}
+                </Text>
+              )
+            )}
+
           </View>
         )}
 
+        {/* Save and update button */}
+
         <TouchableOpacity
           accessibilityRole="button"
+          activeOpacity={0.8}
           style={styles.primaryButton}
           onPress={handleSave}
         >
@@ -712,6 +806,8 @@ function WorkoutForm({
               : 'Save Workout'}
           </Text>
         </TouchableOpacity>
+
+        {/* Cancel button */}
 
         <TouchableOpacity
           accessibilityRole="button"
@@ -728,10 +824,16 @@ function WorkoutForm({
           on this device or browser.
         </Text>
 
+        <Text style={styles.versionText}>
+          CS624 Software Engineering | Workout Tracker
+        </Text>
+
       </View>
     </ScrollView>
   );
 }
+
+// Application styles.
 
 const styles = StyleSheet.create({
   container: {
@@ -813,6 +915,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
+  invalidInput: {
+    borderColor: COLORS.red,
+    borderWidth: 2,
+    backgroundColor: '#FFF7F7',
+  },
+
   choiceRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -866,9 +974,14 @@ const styles = StyleSheet.create({
 
   exerciseItem: {
     paddingVertical: 14,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderBottomWidth: 1,
     borderColor: '#E2E8F0',
+    borderRadius: 6,
+  },
+
+  selectedExerciseItem: {
+    backgroundColor: '#DBEAFE',
   },
 
   exerciseName: {
@@ -881,7 +994,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.muted,
     marginTop: 5,
-    marginBottom: 6,
+    marginBottom: 8,
+    lineHeight: 20,
+  },
+
+  infoBox: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 8,
+    padding: 12,
+    marginVertical: 8,
+  },
+
+  infoText: {
+    fontSize: 13,
+    color: COLORS.navy,
+    lineHeight: 20,
   },
 
   numericRow: {
@@ -921,6 +1048,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  requiredText: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginTop: 18,
+  },
+
   primaryButton: {
     backgroundColor: COLORS.blue,
     minHeight: 50,
@@ -956,15 +1089,31 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEE2E2',
     borderWidth: 1,
     borderColor: '#FCA5A5',
-    padding: 14,
+    padding: 16,
     borderRadius: 8,
     marginBottom: 16,
   },
 
+  errorTitle: {
+    color: COLORS.red,
+    fontSize: 17,
+    fontWeight: 'bold',
+    marginBottom: 10,
+  },
+
   errorText: {
     color: COLORS.red,
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 22,
+    marginBottom: 4,
+  },
+
+  fieldError: {
+    color: COLORS.red,
+    fontSize: 13,
+    fontWeight: '500',
+    marginBottom: 8,
   },
 
   missing: {
@@ -972,6 +1121,7 @@ const styles = StyleSheet.create({
     padding: 24,
     justifyContent: 'center',
     gap: 20,
+    backgroundColor: COLORS.background,
   },
 
   footer: {
@@ -979,5 +1129,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
     marginTop: 20,
+    lineHeight: 20,
+  },
+
+  versionText: {
+    color: COLORS.muted,
+    fontSize: 11,
+    textAlign: 'center',
+    marginTop: 12,
   },
 });

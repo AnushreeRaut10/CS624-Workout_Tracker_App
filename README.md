@@ -2,9 +2,12 @@
 A mobile application has been developed using React Native and Expo to serve as a comprehensive workout tracker. This application facilitates the management of individual workout routines, enables users to search for specific exercises, monitors long-term fitness progress, and ensures data persistence through local storage mechanisms.
 
 # CS624 Workout Tracker Mobile Application
+[![Workout Tracker CI](https://github.com/AnushreeRaut10/CS624-Workout_Tracker_App/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AnushreeRaut10/CS624-Workout_Tracker_App/actions/workflows/ci.yml)
 
 ## Project Description:
-The Workout Tracker Mobile Application constitutes a collaborative team endeavor. This application is engineered to facilitate user planning to oversee and monitor their exercise regimens.
+Workout Tracker is a cross-platform application built with React Native and Expo, created as part of the CS624 Software Engineering course at City University of Seattle.
+This application empowers users to orchestrate, document, oversee, and track their physical training regimes while establishing weekly fitness objectives and visualizing exercise trajectories.
+All workout data is retained locally through AsyncStorage.
 
 ## Project Objectives:
 1. Implement workout CRUD operations.
@@ -14,6 +17,28 @@ The Workout Tracker Mobile Application constitutes a collaborative team endeavor
 5. Save workout information locally.
 6. Demonstrate React Native development concepts.
 7. Collaborate using GitHub.
+
+## Project Features:
+1. You can create, view, edit, and delete workouts.
+2. Comprising a searchable repository of thirty exercises, the collection is systematically organized into six distinct categories.
+3. Support for custom, repetition-based, and duration-based exercises.
+4. Users can search, filter, and sort their workout history.
+5. Workout completion tracking and input validation.
+6. Progress dashboard with workout statistics.
+7. Weekly fitness objectives and activity tracking charts.
+8. Exercise category breakdown.
+9. Persistent local storage with error handling.
+10. Automated unit testing and continuous integration.
+
+## Application Screenshots:
+
+<p align="center">
+  <img src="docs/screenshots/workouts.png" width="250" alt="My Workouts">
+  <img src="docs/screenshots/progress.png" width="250" alt="My Progress">
+  <img src="docs/screenshots/progress_week.png" width="250" alt="Weekly Activity">
+</p>
+
+Additional screenshots are available in [docs/screenshots](docs/screenshots/).
 
 ## Technologies Used:
 1. React Native
@@ -25,7 +50,6 @@ The Workout Tracker Mobile Application constitutes a collaborative team endeavor
 7. GitHub
 
 ## Output Screens:
-
 ### My Workout Screen:
 Displays workout records and allows users to modify, remove, or designate workouts as completed.
 
@@ -35,100 +59,90 @@ Allows users to search exercises, enter workout details, and records are saved o
 ### Workout Screen:
 Displays workout counts, completion percentage, total sets, and recorded workout duration.
 
-## Installation:
-1. Clone the project repository.
-2. Access the project directory.
-3. Run 'npm install'.
-4. Execute the command 'npx expo start'.
-5. Open the application using a compatible development environment.
+## Installation and Setup:
 
-## Data Storage:
-Workout records are stored locally using React Native AsyncStorage.
-The initial application does not require a distant database or backend server.
-
-## Team Collaboration:
-Team members will use feature branches and pull requests to develop and integrate application components.
-
-## Implementation Status:
-Starter implementation prepared.
-Implementation verification, device testing, and completed team contributions.
-
-## Future Improvements:
-1. Exercise API integration
-2. Advanced progress charts
-3. Exercise categories and filters
-4. Optional cloud-based synchronization
-5. Additional fitness statistics
-
-
-# Workout Tracker
-
-A mobile app for planning, logging and tracking workouts, built with **React Native** and **Expo** for the CS624 team project at City University of Seattle.
-
-Users can create workouts from a 30-exercise library, mark them complete, set a weekly goal and see their progress by day, by week and by category. All data is saved on the device, so nothing is lost when the app closes.
-
-<p align="center">
-  <img src="docs/screenshots/workouts.png" width="230" alt="My Workouts screen with summary and workout list">
-  <img src="docs/screenshots/add_library.png" width="230" alt="Add New Workout screen with exercise library search">
-  <img src="docs/screenshots/progress_week.png" width="230" alt="My Progress screen with weekly activity chart">
-</p>
-
-## Features
-
-**My Workouts**
-- Summary of total, completed and pending workouts, with a completion bar
-- Search workout history by exercise name
-- Filter by status (All, Completed, Pending) and sort by date (newest or oldest)
-- Mark a workout completed or incomplete, edit it, or delete it after confirmation (works on phone and web)
-
-**Add / Edit Workout**
-- Exercise library of 30 exercises in 6 categories (Strength, Cardio, Core, Full Body, Flexibility, Balance), searchable by name, category or type
-- Repetition-based exercises record sets and reps; duration-based exercises record minutes only
-- Workout date, optional notes (up to 500 characters) and a Completed switch
-- Validation with clear on-screen messages: name required, positive whole numbers for sets and reps, duration above zero, a real date, and no completed workouts in the future
-
-**My Progress**
-- Overall statistics: total, completed and pending workouts, completion rate and minutes
-- Weekly goal (1–7 workouts) saved on the device, with a progress bar
-- Monday–Sunday chart of completed minutes, with previous/next week navigation
-- Totals for sets, repetitions and average duration (logged vs. completed)
-- Completed workouts by category and the most frequently completed exercise
-
-## Tech stack
-
-| Layer | Technology |
-|---|---|
-| Framework | Expo SDK 58 |
-| UI | React Native 0.88, React 19.3 (Hooks: `useState`, `useEffect`, `useMemo`, `useRef`) |
-| Navigation | React Navigation 7 (native stack) |
-| Storage | `@react-native-async-storage/async-storage` 2.2 |
-| Testing | Jest with `jest-expo` |
-
-## Getting started
-
-You need [Node.js](https://nodejs.org/) (LTS) and, to run on a phone, the **Expo Go** app from the App Store or Google Play.
+Prerequisites: Node.js 24, npm, and Git.
 
 ```bash
 git clone https://github.com/AnushreeRaut10/CS624-Workout_Tracker_App.git
+
 cd CS624-Workout_Tracker_App/CS624-Workout_Tracker_App
-npm install
-npx expo start
+
+npm ci
+```
+### Run the Application:
+
+```bash
+npx expo start --web --port 8081
 ```
 
-Then:
-- **Phone:** scan the QR code in the terminal with Expo Go (Android) or the Camera app (iOS).
-- **Web:** press `w` in the terminal.
-- **Emulator:** press `a` (Android) or `i` (iOS simulator, macOS only).
+Open the URL displayed in the terminal.
 
-## Running the tests
+For GitHub Codespaces, forward port 8081 through the Ports panel or a tunneling service.
 
-From the app folder (the inner `CS624-Workout_Tracker_App`, where `package.json` is):
+## Automated Testing:
+
+Run all unit tests:
 
 ```bash
 npm test
 ```
 
-24 unit tests cover the exercise library and search (`Data/Exercise.js`), the progress and weekly calculations (`OutputScreen/WorkoutScreen.js`) and saving and loading workouts (`Service/Storage.js`).
+Generate code coverage:
+
+```bash
+npm run test:coverage
+```
+
+### Recorded Test Results:
+
+| Metric | Result |
+|--------| ------:|
+| Test suites passed | 5/5 |
+| Automated tests passed | 80/80 |
+| Test pass rate | 100% |
+| Statement coverage | 85.92% |
+| Branch coverage | 62.31% |
+| Function coverage | 98.57% |
+| Line coverage | 85.92% |
+
+Coverage applies to the configured utility, exercise data, and storage modules.
+
+- [Unit Test Results](CS624-Workout_Tracker_App/docs/UNIT_TEST_RESULTS.txt)
+- [Coverage Results](CS624-Workout_Tracker_App/docs/COVERAGE_RESULTS.txt)
+
+## Data Storage:
+Workout records are stored locally using React Native AsyncStorage.
+The initial application does not require a distant database or backend server.
+
+## Continuous Integration:
+
+GitHub Actions automates dependency installation, unit testing, and code coverage reporting.
+
+Production web build verification can also be performed using:
+
+```bash
+npx expo export --platform web
+```
+
+View the latest [GitHub Actions results](https://github.com/AnushreeRaut10/CS624-Workout_Tracker_App/actions).
+
+## Known Limitations and Future Enhancements:
+1. Exercise metrics are retained on the local device and are not synchronized to any cloud infrastructure.
+2. Erasing the storage allocated to a browser or application may result in the loss of stored records.
+3. Automated testing predominantly encompasses business logic.
+4. Subsequent iterations are poised to incorporate robust user authentication mechanisms, cloud-based backup solutions, seamless integration with exercise tracking APIs, and an expanded suite of user interface tests.
+
+## Team Collaboration:
+### Team Members:
+1. Anushree Raut
+2. Daniel Hall
+3. Dhrumee Patel
+
+## Course Information:
+Course: CS624 Software Engineering
+Institution: City University of Seattle
+Project: Workout Tracker Application
 
 ## Project structure
 
@@ -163,18 +177,6 @@ All workouts live in one array in `App.js` (`useState`). The functions that chan
 Two `useEffect` hooks connect that array to storage: one loads saved workouts when the app starts, and one saves the array whenever it changes. A `loading` flag stops the empty starting array from overwriting saved data before it has been read. The weekly goal is saved separately under its own key.
 
 Workouts saved by the earlier (TP02) version of the app still load: dates in the old format are read from the workout's timestamp-based id.
-
-## Team
-
-| Member | Contributions |
-|---|---|
-| Daniel Hall | _[add the features or files you worked on]_ |
-| Dhrumee Patel | Progress screen, weekly goal and chart |
-| Anushree Raut | _[add the features or files you worked on]_ |
-
-## Course
-
-CS624 team project, MS in Computer Science, School of Technology & Computing, City University of Seattle.
 
 ## License
 

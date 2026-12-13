@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - tp03-tp04-final
+      - final-submission-polish
 
   pull_request:
     branches:
@@ -61,4 +62,15 @@ jobs:
           name: workout-tracker-coverage
           path: CS624-Workout_Tracker_App/coverage/
           if-no-files-found: warn
+          retention-days: 30
+
+      - name: Verify Expo web production build
+        run: npx expo export --platform web
+
+      - name: Upload Expo web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: workout-tracker-web-build
+          path: CS624-Workout_Tracker_App/dist/
+          if-no-files-found: error
           retention-days: 30
